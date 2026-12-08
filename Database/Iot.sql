@@ -1,0 +1,30 @@
+CREATE DATABASE IoT;
+USE IoT;
+
+CREATE TABLE Device(
+    DeviceID INT NOT NULL AUTO_INCREMENT,
+    Name VARCHAR(50) NOT NULL,
+    Location VARCHAR(100),
+    RegistrationDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(DeviceID)
+);
+
+CREATE TABLE Measurement(
+    MeasurementID INT NOT NULL AUTO_INCREMENT,
+    DeviceID INT NOT NULL,
+    MeasurementDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+    eCO2 INT NOT NULL,
+    TVOC INT NOT NULL,
+    PM25 FLOAT NOT NULL,
+    PM10 FLOAT NOT NULL,
+    Prediction FLOAT NOT NULL,
+    RelayStatus BOOLEAN NOT NULL,
+    PRIMARY KEY(MeasurementID),
+	FOREIGN KEY(DeviceID) REFERENCES Device(DeviceID)
+);
+
+INSERT INTO Device(Name, Location)
+Values('AirQuality', 'Biblioteca');
+
+SELECT* FROM DEVICE;
+SELECT * FROM Measurement ORDER BY MeasurementID DESC;
