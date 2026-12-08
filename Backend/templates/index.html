@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirQuality · Monitor y purificación del aire</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="phone">
+  <header><div style="display:flex;align-items:center"><h1 id="title">Dashboard</h1><span class="pill" id="modePill" data-bind="GET /api/measurements">CARGANDO</span></div>
+    <button class="bell" id="bell" aria-label="Ver alertas" onclick="go('alertas')">🔔<i></i></button></header>
+  <main>
+    <!-- INICIO -->
+    <section class="screen on" id="inicio">
+      <div class="card hero" data-bind="PM2.5 de la última medición">
+        <div class="gauge">
+          <svg viewBox="0 0 200 120"><defs><linearGradient id="gg"><stop offset="0" stop-color="#2fd37a"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs>
+          <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#1d4651" stroke-width="14" stroke-linecap="round"/>
+          <path id="arc" d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#2fd37a" stroke-width="14" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="251"/></svg>
+          <div class="c"><small>PM2.5 instantáneo</small><div class="aqi" id="aqi">--</div><small>µg/m³ · escala visual 0–150</small></div>
+        </div>
+        <div class="pm"><div>PM2.5<b id="pm25" data-bind="Measurement.PM25 (SDS011)">--</b></div><div>PM10<b id="pm10" data-bind="Measurement.PM10 (SDS011)">--</b></div></div>
+      </div>
+      <div class="row">
+        <div class="card mini"><span style="font-size:26px">🫧</span><div><span>CO₂ equiv.</span><br><b id="eco2" data-bind="Measurement.eCO2 (CCS811)">--</b><br><small>ppm</small></div></div>
+        <div class="card mini"><span style="font-size:26px">🧪</span><div><span>TVOC</span><br><b id="tvoc" data-bind="Measurement.TVOC (CCS811)">--</b><br><small>ppb</small></div></div>
+      </div>
+      <div class="card relay" data-bind="Measurement.RelayStatus + Prediction">
+        <div><b id="rlTxt">--</b><small id="rlSub">Estado del relevador</small></div><div class="dot" id="rlDot"></div>
+      </div>
+      <div class="card" data-bind="últimas 24 mediciones de pm25"><h3>Tendencia del aire</h3><svg id="trend" viewBox="0 0 300 100" style="width:100%" role="img" aria-label="Tendencia de PM2.5"></svg></div>
+      <div class="btn" role="status" id="conn" data-bind="id de la última medición (sin cambios >90 s = sin datos)">...</div>
+    </section>
+
+    <!-- HISTÓRICO -->
+    <section class="screen" id="historico">
+      <div class="chips" id="rangeChips"><button class="chip" data-r="20">Últ. 20</button><button class="chip" data-r="50">Últ. 50</button><button class="chip on" data-r="100">Últ. 100</button></div>
+      <div class="card" data-bind="GET /api/measurements (máx. 100)"><svg id="bars" viewBox="0 0 300 150" style="width:100%" role="img" aria-label="Histórico de PM2.5 y PM10"></svg>
+        <div style="font-size:11px;color:var(--mut);display:flex;gap:14px;justify-content:center"><span style="color:var(--g)">■ PM2.5</span><span style="color:#9bd7b0">— PM10</span></div></div>
+      <div class="card stats"><div><span>Promedio</span><b id="sAvg">--</b></div><div><span>Pico máximo</span><b id="sMax">--</b></div><div><span>Mínimo</span><b id="sMin">--</b></div></div>
+      <div class="card ok" id="histMsg">--</div>
+      <button class="btn" onclick="exportCSV()">Exportar datos (.csv)</button>
+    </section>
+
+    <!-- SISTEMA -->
+    <section class="screen" id="sistema">
+      <div class="card" data-bind="Measurement.Prediction (salida MLP 12-8-1)">
+        <h3>Salida de la red neuronal</h3>
+        <div style="font-size:34px;font-weight:700" id="pVal">--</div>
+        <div class="pbar"><i id="pFill" style="width:0"></i><u style="left:49%"></u><u style="left:50%;background:var(--y)"></u></div>
+        <div class="sub">Umbrales configurados: > 0.50 / < 0.49 (histéresis)</div>
+      </div>
+      <div class="card" data-bind="prediction vs relay"><h3>Salida de la red vs. relevador</h3><svg id="pChart" viewBox="0 0 300 120" style="width:100%" role="img" aria-label="Salida de la red y estado del relevador"></svg>
+        <div style="font-size:11px;color:var(--mut);display:flex;gap:14px;justify-content:center"><span style="color:var(--g)">— Red</span><span style="color:var(--o)">▬ Relevador</span><span style="color:var(--y)">┄ 0.49 / 0.50</span></div></div>
+      <div class="card" data-bind="métricas calculadas sobre las últimas 100 mediciones"><h3>Comportamiento del ciclo</h3>
+        <div class="stats"><div><span>Conmutaciones<br>con histéresis</span><b id="vCon">--</b></div><div><span>Sin histéresis<br>(umbral 0.50)</span><b id="vSin">--</b></div><div><span>Mediciones<br>recibidas</span><b id="vCov">--</b></div></div>
+        <div class="sub" style="margin-top:8px" id="vNote"></div></div>
+      <div class="card" data-bind="inferido de las mediciones (los LEDs reales están en GPIO 18-33)"><h3>Diagnóstico inferido (no lectura de GPIO)</h3>
+        <div class="leds" id="leds"></div></div>
+    </section>
+
+    <!-- ALERTAS -->
+    <section class="screen" id="alertas">
+      <div class="card">
+        <div class="tog">Alertas en tiempo real<div class="sw on" role="switch" tabindex="0" data-k="alertas_tiempo_real"></div></div>
+        <div class="tog">Aviso de pérdida de conexión<div class="sw on" role="switch" tabindex="0" data-k="alerta_desconexion"></div></div>
+      </div>
+      <div class="card"><h3>Umbrales de alerta</h3><p class="sub">Preferencias locales del navegador; no modifican el firmware ni son límites sanitarios.</p>
+        <input type="range" min="10" max="150" value="55" id="thr" aria-label="Umbral PM2.5"><div class="sub">Alertar si PM2.5 supera <b id="thrV" style="color:var(--g)">55</b> µg/m³</div>
+        <input type="range" min="600" max="2000" step="50" value="1000" id="thrC" aria-label="Umbral eCO2"><div class="sub">Alertar si eCO₂ supera <b id="thrCV" style="color:var(--g)">1000</b> ppm</div></div>
+      <div class="card" data-bind="GET /api/devices"><div class="dev"><b id="devName">Estación 1</b><em id="devSt">Sin confirmar</em></div>
+        <div class="dev" style="margin-top:10px;font-size:13px;color:var(--mut)">Envío de datos<span><b style="color:var(--g)">cada 30 s · WiFi/HTTP</b></span></div></div>
+      <div class="card"><h3>Últimas alertas</h3><div id="alist"></div></div>
+    </section>
+  </main>
+  <nav id="nav">
+    <button class="on" data-s="inicio"><span>🏠</span>Inicio</button>
+    <button data-s="historico"><span>📊</span>Histórico</button>
+    <button data-s="sistema"><span>🧠</span>Sistema</button>
+    <button data-s="alertas"><span>🔔</span>Alertas</button>
+  </nav>
+  <div class="toast" id="toast"></div>
+</div>
+<button class="devbtn" onclick="document.body.classList.toggle('dev-on')">🔌 Mostrar / ocultar conexiones al backend</button>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
